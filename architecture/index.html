@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>browser-use-africa-enhanced - Architecture Visualization</title>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/reactflow@11/dist/umd/index.min.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/reactflow@11/dist/style.css" />
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0d1117; color: #c9d1d9; min-height: 100vh; }
+        .header { background: #161b22; border-bottom: 1px solid #30363d; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; }
+        .header h1 { font-size: 1.5rem; font-weight: 600; background: linear-gradient(90deg, #58a6ff, #a371f7); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .header .badges { display: flex; gap: 0.5rem; }
+        .badge { padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 500; }
+        .badge-python { background: #3572a5; color: white; }
+        .badge-africa { background: #10b981; color: white; }
+        .badge-mcp { background: #4f46e5; color: white; }
+        .badge-stealth { background: #dc2626; color: white; }
+        .main { display: flex; height: calc(100vh - 72px); }
+        .sidebar { width: 320px; background: #161b22; border-right: 1px solid #30363d; padding: 1.5rem; overflow-y: auto; }
+        .sidebar h2 { font-size: 1rem; font-weight: 600; margin-bottom: 1rem; color: #58a6ff; }
+        .view-selector { display: flex; flex-direction: column; gap: 0.5rem; }
+        .view-btn { padding: 0.75rem 1rem; background: #21262d; border: 1px solid #30363d; border-radius: 6px; color: #c9d1d9; text-align: left; cursor: pointer; transition: all 0.2s; }
+        .view-btn:hover { background: #30363d; border-color: #58a6ff; }
+        .view-btn.active { background: #1f6feb; border-color: #58a6ff; }
+        .view-btn .desc { font-size: 0.75rem; color: #8b949e; margin-top: 0.25rem; }
+        .legend { margin-top: 2rem; }
+        .legend-item { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0; font-size: 0.875rem; }
+        .legend-color { width: 16px; height: 16px; border-radius: 4px; }
+        .canvas-wrapper { flex: 1; position: relative; }
+        #react-flow { width: 100%; height: 100%; background: #0d1117; }
+        .controls { position: absolute; bottom: 1.5rem; right: 1.5rem; display: flex; gap: 0.5rem; z-index: 10; }
+        .control-btn { padding: 0.5rem 1rem; background: #21262d; border: 1px solid #30363d; border-radius: 6px; color: #c9d1d9; cursor: pointer; display: flex; align-items: center; gap: 0.5rem; transition: all 0.2s; }
+        .control-btn:hover { background: #30363d; border-color: #58a6ff; }
+        .info-panel { position: absolute; bottom: 1.5rem; left: 1.5rem; background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 1rem; max-width: 300px; z-index: 10; }
+        .info-panel h3 { font-size: 0.875rem; font-weight: 600; margin-bottom: 0.5rem; color: #58a6ff; }
+        .info-panel p { font-size: 0.8rem; color: #8b949e; line-height: 1.5; }
+        .node-custom { padding: 12px 16px; border-radius: 8px; font-size: 0.8rem; font-weight: 500; text-align: center; min-width: 140px; max-width: 180px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); transition: all 0.2s; }
+        .node-custom:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
+        .node-category-browser { background: linear-gradient(135deg, #1f6feb, #3b82f6); color: white; border: 1px solid #3b82f6; }
+        .node-category-agent { background: linear-gradient(135deg, #7c3aed, #a855f7); color: white; border: 1px solid #a855f7; }
+        .node-category-mcp { background: linear-gradient(135deg, #ec4899, #f43f5e); color: white; border: 1px solid #f43f5e; }
+        .node-category-africa { background: linear-gradient(135deg, #10b981, #059669); color: white; border: 1px solid #059669; }
+        .node-category-infra { background: linear-gradient(135deg, #f59e0b, #d97706); color: white; border: 1px solid #d97706; }
+        .node-category-data { background: linear-gradient(135deg, #6366f1, #4f46e5); color: white; border: 1px solid #4f46e5; }
+        .edge-label { font-size: 0.65rem; fill: #8b949e; }
+        @media (max-width: 768px) {
+            .main { flex-direction: column; }
+            .sidebar { width: 100%; max-height: 40vh; border-right: none; border-bottom: 1px solid #30363d; }
+            .canvas-wrapper { height: 60vh; }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <h1>browser-use-africa-enhanced Architecture</h1>
+        <div class="badges">
+            <span class="badge badge-python">Python 3.11+</span>
+            <span class="badge badge-africa">African Connectors</span>
+            <span class="badge badge-mcp">MCP Server</span>
+            <span class="badge badge-stealth">Stealth Browser</span>
+        </div>
+    </header>
+    <main class="main">
+        <aside class="sidebar">
+            <h2>Architecture Views</h2>
+            <div class="view-selector" id="view-selector">
+                <!-- Views will be inserted here -->
+            </div>
+            <div class="legend">
+                <h3 style="font-size: 0.75rem; color: #8b949e; margin-bottom: 0.5rem;">Node Types</h3>
+                <div class="legend-item"><span class="legend-color node-category-browser"></span> Browser Layer</div>
+                <div class="legend-item"><span class="legend-color node-category-agent"></span> Agent Core</div>
+                <div class="legend-item"><span class="legend-color node-category-mcp"></span> MCP Server</div>
+                <div class="legend-item"><span class="legend-color node-category-africa"></span> African Connectors</div>
+                <div class="legend-item"><span class="legend-color node-category-infra"></span> Infrastructure</div>
+                <div class="legend-item"><span class="legend-color node-category-data"></span> Data & Storage</div>
+            </div>
+        </aside>
+        <div class="canvas-wrapper">
+            <div id="react-flow"></div>
+            <div class="controls">
+                <button class="control-btn" id="fit-view" title="Fit View">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+                    Fit
+                </button>
+                <button class="control-btn" id="zoom-in" title="Zoom In">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>
+                    +
+                </button>
+                <button class="control-btn" id="zoom-out" title="Zoom Out">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>
+                    -
+                </button>
+            </div>
+            <div class="info-panel" id="info-panel">
+                <h3>Overview</h3>
+                <p>Select a view from the sidebar to explore the architecture. Click nodes for details.</p>
+            </div>
+        </div>
+    </main>
+
+    <script type="text/babel">
+        const { useState, useCallback, useMemo } = React;
+        const { ReactFlow, Background, Controls, MiniMap, NodeTypes, EdgeTypes, useNodesInitialized, addEdge, ConnectionLineType } = ReactFlow;
+
+        // View configurations
+        const VIEWS = [
+            {
+                id: 'overview',
+                name: 'System Overview',
+                desc: 'High-level architecture showing all major components',
+                nodes: overviewNodes,
+                edges: overviewEdges,
+            },
+            {
+                id: 'providers',
+                name: 'African Providers',
+                desc: 'Mobile money, banking, government, e-commerce, telco connectors',
+                nodes: providerNodes,
+                edges: providerEdges,
+            },
+            {
+                id: 'routing',
+                name: 'Routing & Skills',
+                desc: 'Agent routing, skill system, task execution flow',
+                nodes: routingNodes,
+                edges: routingEdges,
+            },
+            {
+                id: 'privacy',
+                name: 'Privacy & Security',
+                desc: 'Stealth browser, credential handling, audit logging',
+                nodes: privacyNodes,
+                edges: privacyEdges,
+            },
+            {
+                id: 'billing',
+                name: 'Billing & Cost',
+                desc: 'Cost tracking, mobile money billing, benchmark regression',
+                nodes: billingNodes,
+                edges: billingEdges,
+            },
+            {
+                id: 'mcp',
+                name: 'MCP Server',
+                desc: 'MCP tools, resources, prompts for African automation',
+                nodes: mcpNodes,
+                edges: mcpEdges,
+            },
+            {
+                id: 'deployment',
+                name: 'Deployment',
+                desc: 'Docker, CI/CD, cloud deployment architecture',
+                nodes: deploymentNodes,
+                edges: deploymentEdges,
+            },
+            {
+                id: 'dataflow',
+                name: 'Data Flow',
+                desc: 'Data flow through browser, agent, connectors, storage',
+                nodes: dataflowNodes,
+                edges: dataflowEdges,
+            },
+        ];
+
+        // Node categories with colors
+        const CATEGORIES = {
+            browser: 'node-category-browser',
+            agent: 'node-category-agent',
+            mcp: 'node-category-mcp',
+            africa: 'node-category-africa',
+            infra: 'node-category-infra',
+            data: 'node-category-data',
+        };
+
+        function CustomNode({ data, selected }) {
+            return (
+                <div className={`node-custom ${CATEGORIES[data.category]} ${selected ? 'ring-2 ring-yellow-400' : ''}`}
+                     style={{ borderWidth: selected ? 3 : 1 }}>
+                    <div style={{ fontWeight: 600, marginBottom: 4 }}>{data.label}</div>
+                    <div style={{ fontSize: 11, opacity: 0.8 }}>{data.subtext}</div>
+                </div>
+            );
+        }
+
+        function CustomEdge({ id, sourceX, sourceY, targetX, targetY, data }) {
+            return (
+                <ConnectionLineType
+                    sourceX={sourceX}
+                    sourceY={sourceY}
+                    targetX={targetX}
+                    targetY={targetY}
+                    sourcePosition="right"
+                    targetPosition="left"
+                    pathOptions={{ offset: 20 }}
+                    style={{ stroke: '#484f58', strokeWidth: 1.5 }}
+                />
+            );
+        }
+
+        const nodeTypes = { custom: CustomNode };
+        const edgeTypes = { custom: CustomEdge };
+
+        // Overview nodes
+        const overviewNodes = [
+            { id: '1', type: 'custom', position: { x: 100, y: 100 }, data: { label: 'User / AI Agent', subtext: 'Claude Code, Codex, etc.', category: 'agent' } },
+            { id: '2', type: 'custom', position: { x: 400, y: 100 }, data: { label: 'browser-use Core', subtext: 'Agent, Browser, CLI, REPL', category: 'agent' } },
+            { id: '3', type: 'custom', position: { x: 700, y: 100 }, data: { label: 'African Connectors', subtext: '5 categories, 30+ connectors', category: 'africa' } },
+            { id: '4', type: 'custom', position: { x: 1000, y: 100 }, data: { label: 'MCP Server', subtext: '8 tools, 5 resources, 4 prompts', category: 'mcp' } },
+            { id: '5', type: 'custom', position: { x: 400, y: 300 }, data: { label: 'Browser Layer', subtext: 'Playwright, CDP, Stealth', category: 'browser' } },
+            { id: '6', type: 'custom', position: { x: 700, y: 300 }, data: { label: 'Skills System', subtext: 'African automation skill', category: 'agent' } },
+            { id: '7', type: 'custom', position: { x: 1000, y: 300 }, data: { label: 'Benchmark DB', subtext: 'SQLite regression detection', category: 'data' } },
+            { id: '8', type: 'custom', position: { x: 100, y: 300 }, data: { label: 'LLM Providers', subtext: 'OpenAI, Anthropic, Local', category: 'infra' } },
+            { id: '9', type: 'custom', position: { x: 100, y: 500 }, data: { label: 'Docker / Cloud', subtext: 'Multi-arch, CI/CD', category: 'infra' } },
+            { id: '10', type: 'custom', position: { x: 400, y: 500 }, data: { label: 'Telemetry', subtext: 'Anonymous usage stats', category: 'data' } },
+            { id: '11', type: 'custom', position: { x: 700, y: 500 }, data: { label: 'Architecture Viz', subtext: 'React Flow interactive', category: 'infra' } },
+            { id: '12', type: 'custom', position: { x: 1000, y: 500 }, data: { label: 'Documentation', subtext: 'Design doc, case study, tree', category: 'data' } },
+        ];
+
+        const overviewEdges = [
+            { id: 'e1-2', source: '1', target: '2', type: 'custom' },
+            { id: 'e2-3', source: '2', target: '3', type: 'custom' },
+            { id: 'e2-4', source: '2', target: '4', type: 'custom' },
+            { id: 'e2-5', source: '2', target: '5', type: 'custom' },
+            { id: 'e2-6', source: '2', target: '6', type: 'custom' },
+            { id: 'e3-7', source: '3', target: '7', type: 'custom' },
+            { id: 'e4-7', source: '4', target: '7', type: 'custom' },
+            { id: 'e1-8', source: '1', target: '8', type: 'custom' },
+            { id: 'e2-9', source: '2', target: '9', type: 'custom' },
+            { id: 'e2-10', source: '2', target: '10', type: 'custom' },
+            { id: 'e4-11', source: '4', target: '11', type: 'custom' },
+            { id: 'e4-12', source: '4', target: '12', type: 'custom' },
+        ];
+
+        // Provider nodes
+        const providerNodes = [
+            { id: 'mm', type: 'custom', position: { x: 100, y: 100 }, data: { label: 'Mobile Money (8)', subtext: 'M-Pesa, MTN MoMo, Airtel, Orange, Flutterwave, Paystack, Wave, EcoCash', category: 'africa' } },
+            { id: 'bnk', type: 'custom', position: { x: 500, y: 100 }, data: { label: 'Banking (8)', subtext: 'Equity, KCB, Absa, Stanbic, Standard, GTBank, Access, Zenith', category: 'africa' } },
+            { id: 'gov', type: 'custom', position: { x: 900, y: 100 }, data: { label: 'Government (5)', subtext: 'eCitizen KE, NIN NG, Ghana.gov, Irembo RW, Home Affairs ZA', category: 'africa' } },
+            { id: 'eco', type: 'custom', position: { x: 100, y: 300 }, data: { label: 'E-commerce (5)', subtext: 'Jumia, Kilimall, Takealot, Konga, Jumia NG', category: 'africa' } },
+            { id: 'tel', type: 'custom', position: { x: 500, y: 300 }, data: { label: 'Telco USSD (4)', subtext: 'Safaricom *100#, MTN *170#, Airtel *185#, Orange *126#', category: 'africa' } },
+            { id: 'base', type: 'custom', position: { x: 900, y: 300 }, data: { label: 'Base Connector', subtext: 'Auth, retry, navigation, form fill, extraction, screenshots', category: 'agent' } },
+            { id: 'cfg', type: 'custom', position: { x: 100, y: 500 }, data: { label: 'ConnectorConfig', subtext: 'base_url, credentials, timeout, retries, headless, proxy', category: 'data' } },
+            { id: 'reg', type: 'custom', position: { x: 500, y: 500 }, data: { label: 'Registry', subtext: 'CONNECTOR_REGISTRY with 5 categories, get_connector(), list_connectors()', category: 'data' } },
+        ];
+
+        const providerEdges = [
+            { id: 'e1', source: 'mm', target: 'base', type: 'custom' },
+            { id: 'e2', source: 'bnk', target: 'base', type: 'custom' },
+            { id: 'e3', source: 'gov', target: 'base', type: 'custom' },
+            { id: 'e4', source: 'eco', target: 'base', type: 'custom' },
+            { id: 'e5', source: 'tel', target: 'base', type: 'custom' },
+            { id: 'e6', source: 'base', target: 'cfg', type: 'custom' },
+            { id: 'e7', source: 'base', target: 'reg', type: 'custom' },
+        ];
+
+        // Routing nodes
+        const routingNodes = [
+            { id: 'task', type: 'custom', position: { x: 100, y: 100 }, data: { label: 'Task Input', subtext: 'Natural language task from user/AI', category: 'agent' } },
+            { id: 'agent', type: 'custom', position: { x: 400, y: 100 }, data: { label: 'Agent Core', subtext: 'LLM reasoning, step planning, tool selection', category: 'agent' } },
+            { id: 'router', type: 'custom', position: { x: 700, y: 100 }, data: { label: 'Skill Router', subtext: 'Matches task to African connector', category: 'agent' } },
+            { id: 'exec', type: 'custom', position: { x: 1000, y: 100 }, data: { label: 'Task Executor', subtext: 'Browser automation, form fill, extraction', category: 'agent' } },
+            { id: 'skill', type: 'custom', position: { x: 400, y: 300 }, data: { label: 'African Skill', subtext: 'Installable skill package', category: 'africa' } },
+            { id: 'browser', type: 'custom', position: { x: 700, y: 300 }, data: { label: 'Browser Instance', subtext: 'Playwright + CDP + Stealth', category: 'browser' } },
+            { id: 'conn', type: 'custom', position: { x: 1000, y: 300 }, data: { label: 'Connector Instance', subtext: 'Auth → Navigate → Act → Extract', category: 'africa' } },
+            { id: 'result', type: 'custom', position: { x: 400, y: 500 }, data: { label: 'Structured Result', subtext: 'ConnectorResult with data, metadata, screenshots', category: 'data' } },
+            { id: 'retry', type: 'custom', position: { x: 700, y: 500 }, data: { label: 'Retry Logic', subtext: 'Exponential backoff, max 3 attempts', category: 'agent' } },
+            { id: 'benchmark', type: 'custom', position: { x: 1000, y: 500 }, data: { label: 'Benchmark Record', subtext: 'Latency, success rate, regression check', category: 'data' } },
+        ];
+
+        const routingEdges = [
+            { id: 'e1', source: 'task', target: 'agent', type: 'custom' },
+            { id: 'e2', source: 'agent', target: 'router', type: 'custom' },
+            { id: 'e3', source: 'router', target: 'exec', type: 'custom' },
+            { id: 'e4', source: 'router', target: 'skill', type: 'custom' },
+            { id: 'e5', source: 'exec', target: 'browser', type: 'custom' },
+            { id: 'e6', source: 'exec', target: 'conn', type: 'custom' },
+            { id: 'e7', source: 'conn', target: 'result', type: 'custom' },
+            { id: 'e8', source: 'exec', target: 'retry', type: 'custom' },
+            { id: 'e9', source: 'exec', target: 'benchmark', type: 'custom' },
+        ];
+
+        // Privacy nodes
+        const privacyNodes = [
+            { id: 'stealth', type: 'custom', position: { x: 100, y: 100 }, data: { label: 'Stealth Browser', subtext: '97.6% Stealth Bench V2, CDP raw', category: 'browser' } },
+            { id: 'cred', type: 'custom', position: { x: 500, y: 100 }, data: { label: 'Credential Manager', subtext: 'Env vars, sensitive_data typing, domain restriction', category: 'agent' } },
+            { id: 'audit', type: 'custom', position: { x: 900, y: 100 }, data: { label: 'Audit Logger', subtext: 'Every nav, action, keystroke recorded', category: 'data' } },
+            { id: 'domain', type: 'custom', position: { x: 100, y: 300 }, data: { label: 'Domain Restriction', subtext: 'allowed_domains, block_list, IP rotation', category: 'agent' } },
+            { id: 'local', type: 'custom', position: { x: 500, y: 300 }, data: { label: 'Local Browser', subtext: 'Your Chrome profile, no cloud', category: 'browser' } },
+            { id: 'telemetry', type: 'custom', position: { x: 900, y: 300 }, data: { label: 'Anonymous Telemetry', subtext: 'Opt-out: ANONYMIZED_TELEMETRY=false', category: 'data' } },
+            { id: 'sandbox', type: 'custom', position: { x: 500, y: 500 }, data: { label: 'Sandbox Mode', subtext: 'Container isolation, no host access', category: 'infra' } },
+        ];
+
+        const privacyEdges = [
+            { id: 'e1', source: 'stealth', target: 'cred', type: 'custom' },
+            { id: 'e2', source: 'stealth', target: 'audit', type: 'custom' },
+            { id: 'e3', source: 'cred', target: 'domain', type: 'custom' },
+            { id: 'e4', source: 'cred', target: 'local', type: 'custom' },
+            { id: 'e5', source: 'audit', target: 'telemetry', type: 'custom' },
+            { id: 'e6', source: 'domain', target: 'sandbox', type: 'custom' },
+        ];
+
+        // Billing nodes
+        const billingNodes = [
+            { id: 'cost', type: 'custom', position: { x: 100, y: 100 }, data: { label: 'Cost Tracker', subtext: 'Per-run token count, model pricing', category: 'data' } },
+            { id: 'mmbill', type: 'custom', position: { x: 500, y: 100 }, data: { label: 'Mobile Money Billing', subtext: 'Prepaid quota, currency conversion, CFA peg', category: 'africa' } },
+            { id: 'bench', type: 'custom', position: { x: 900, y: 100 }, data: { label: 'Benchmark Regression', subtext: '7 categories, 5% threshold, CI gate', category: 'data' } },
+            { id: 'sqlite', type: 'custom', position: { x: 100, y: 300 }, data: { label: 'SQLite DB', subtext: 'benchmarks.db with history', category: 'data' } },
+            { id: 'trend', type: 'custom', position: { x: 500, y: 300 }, data: { label: 'Trend Analysis', subtext: 'Median baseline, change % detection', category: 'data' } },
+            { id: 'cigate', type: 'custom', position: { x: 900, y: 300 }, data: { label: 'CI Gate', subtext: 'Fail on regression > 5%', category: 'infra' } },
+            { id: 'report', type: 'custom', position: { x: 500, y: 500 }, data: { label: 'HTML Report', subtext: 'Visual trends, alerts, history', category: 'data' } },
+        ];
+
+        const billingEdges = [
+            { id: 'e1', source: 'cost', target: 'mmbill', type: 'custom' },
+            { id: 'e2', source: 'cost', target: 'bench', type: 'custom' },
+            { id: 'e3', source: 'bench', target: 'sqlite', type: 'custom' },
+            { id: 'e4', source: 'sqlite', target: 'trend', type: 'custom' },
+            { id: 'e5', source: 'trend', target: 'cigate', type: 'custom' },
+            { id: 'e6', source: 'trend', target: 'report', type: 'custom' },
+        ];
+
+        // MCP nodes
+        const mcpNodes = [
+            { id: 'mcp_server', type: 'custom', position: { x: 500, y: 50 }, data: { label: 'MCP Server', subtext: 'browser_use.mcp.african_mcp_server', category: 'mcp' } },
+            { id: 'tool1', type: 'custom', position: { x: 100, y: 200 }, data: { label: 'mobile_money_check_balance', subtext: '8 providers, balance query', category: 'mcp' } },
+            { id: 'tool2', type: 'custom', position: { x: 300, y: 200 }, data: { label: 'banking_transfer', subtext: '8 banks, transfer execution', category: 'mcp' } },
+            { id: 'tool3', type: 'custom', position: { x: 500, y: 200 }, data: { label: 'government_service_lookup', subtext: '5 portals, service actions', category: 'mcp' } },
+            { id: 'tool4', type: 'custom', position: { x: 700, y: 200 }, data: { label: 'ussd_simulator', subtext: '4 telcos, USSD codes', category: 'mcp' } },
+            { id: 'tool5', type: 'custom', position: { x: 900, y: 200 }, data: { label: 'ecommerce_price_check', subtext: '5 platforms, search/price', category: 'mcp' } },
+            { id: 'tool6', type: 'custom', position: { x: 100, y: 350 }, data: { label: 'telco_airtime_purchase', subtext: 'Airtime/data bundles', category: 'mcp' } },
+            { id: 'tool7', type: 'custom', position: { x: 300, y: 350 }, data: { label: 'identity_verification', subtext: 'NIN, Ghana Card, SA ID', category: 'mcp' } },
+            { id: 'tool8', type: 'custom', position: { x: 500, y: 350 }, data: { label: 'benchmark_regression', subtext: 'Record/check/history', category: 'mcp' } },
+            { id: 'res1', type: 'custom', position: { x: 700, y: 350 }, data: { label: 'Resource: mobile-money', subtext: 'Provider list & caps', category: 'data' } },
+            { id: 'res2', type: 'custom', position: { x: 900, y: 350 }, data: { label: 'Resource: banking', subtext: 'Bank list & caps', category: 'data' } },
+            { id: 'res3', type: 'custom', position: { x: 100, y: 500 }, data: { label: 'Resource: government', subtext: 'Portal list & services', category: 'data' } },
+            { id: 'res4', type: 'custom', position: { x: 300, y: 500 }, data: { label: 'Resource: ecommerce', subtext: 'Platform list', category: 'data' } },
+            { id: 'res5', type: 'custom', position: { x: 500, y: 500 }, data: { label: 'Resource: telco', subtext: 'Telco list & USSD', category: 'data' } },
+            { id: 'prompt1', type: 'custom', position: { x: 700, y: 500 }, data: { label: 'Prompt: fintech_automation', subtext: 'Workflow + country + amount', category: 'mcp' } },
+            { id: 'prompt2', type: 'custom', position: { x: 900, y: 500 }, data: { label: 'Prompt: compliance_check', subtext: 'Regulation + country', category: 'mcp' } },
+            { id: 'prompt3', type: 'custom', position: { x: 100, y: 650 }, data: { label: 'Prompt: ussd_testing', subtext: 'Telco + service', category: 'mcp' } },
+            { id: 'prompt4', type: 'custom', position: { x: 300, y: 650 }, data: { label: 'Prompt: benchmark_suite', subtext: 'Category + metrics', category: 'mcp' } },
+            { id: 'stdio', type: 'custom', position: { x: 500, y: 650 }, data: { label: 'stdio Transport', subtext: 'JSON-RPC over stdin/stdout', category: 'infra' } },
+        ];
+
+        const mcpEdges = [
+            { id: 'e1', source: 'mcp_server', target: 'tool1', type: 'custom' },
+            { id: 'e2', source: 'mcp_server', target: 'tool2', type: 'custom' },
+            { id: 'e3', source: 'mcp_server', target: 'tool3', type: 'custom' },
+            { id: 'e4', source: 'mcp_server', target: 'tool4', type: 'custom' },
+            { id: 'e5', source: 'mcp_server', target: 'tool5', type: 'custom' },
+            { id: 'e6', source: 'mcp_server', target: 'tool6', type: 'custom' },
+            { id: 'e7', source: 'mcp_server', target: 'tool7', type: 'custom' },
+            { id: 'e8', source: 'mcp_server', target: 'tool8', type: 'custom' },
+            { id: 'e9', source: 'mcp_server', target: 'res1', type: 'custom' },
+            { id: 'e10', source: 'mcp_server', target: 'res2', type: 'custom' },
+            { id: 'e11', source: 'mcp_server', target: 'res3', type: 'custom' },
+            { id: 'e12', source: 'mcp_server', target: 'res4', type: 'custom' },
+            { id: 'e13', source: 'mcp_server', target: 'res5', type: 'custom' },
+            { id: 'e14', source: 'mcp_server', target: 'prompt1', type: 'custom' },
+            { id: 'e15', source: 'mcp_server', target: 'prompt2', type: 'custom' },
+            { id: 'e16', source: 'mcp_server', target: 'prompt3', type: 'custom' },
+            { id: 'e17', source: 'mcp_server', target: 'prompt4', type: 'custom' },
+            { id: 'e18', source: 'mcp_server', target: 'stdio', type: 'custom' },
+        ];
+
+        // Deployment nodes
+        const deploymentNodes = [
+            { id: 'docker', type: 'custom', position: { x: 100, y: 100 }, data: { label: 'Dockerfile', subtext: 'Multi-stage, uv, Playwright deps', category: 'infra' } },
+            { id: 'compose', type: 'custom', position: { x: 400, y: 100 }, data: { label: 'docker-compose.yml', subtext: 'App, MCP, DB, Viz services', category: 'infra' } },
+            { id: 'gha', type: 'custom', position: { x: 700, y: 100 }, data: { label: 'GitHub Actions', subtext: '10 jobs: lint, test, security, build, deploy', category: 'infra' } },
+            { id: 'security', type: 'custom', position: { x: 1000, y: 100 }, data: { label: 'Security Scanning', subtext: 'TruffleHog, Semgrep, Bandit, Safety, SBOM', category: 'infra' } },
+            { id: 'test', type: 'custom', position: { x: 100, y: 300 }, data: { label: 'Test Suite', subtext: '25+ CI tests, pytest, ruff, mypy', category: 'infra' } },
+            { id: 'benchmark_ci', type: 'custom', position: { x: 400, y: 300 }, data: { label: 'Benchmark CI', subtext: 'Regression gate, HTML report', category: 'infra' } },
+            { id: 'deploy_docs', type: 'custom', position: { x: 700, y: 300 }, data: { label: 'Deploy Docs', subtext: 'GitHub Pages: architecture, tree', category: 'infra' } },
+            { id: 'multiarch', type: 'custom', position: { x: 1000, y: 300 }, data: { label: 'Multi-arch Build', subtext: 'amd64, arm64, Docker Hub', category: 'infra' } },
+            { id: 'release', type: 'custom', position: { x: 500, y: 500 }, data: { label: 'Release Pipeline', subtext: 'Semantic version, changelog, tag', category: 'infra' } },
+        ];
+
+        const deploymentEdges = [
+            { id: 'e1', source: 'docker', target: 'compose', type: 'custom' },
+            { id: 'e2', source: 'docker', target: 'gha', type: 'custom' },
+            { id: 'e3', source: 'gha', target: 'security', type: 'custom' },
+            { id: 'e4', source: 'gha', target: 'test', type: 'custom' },
+            { id: 'e5', source: 'gha', target: 'benchmark_ci', type: 'custom' },
+            { id: 'e6', source: 'gha', target: 'deploy_docs', type: 'custom' },
+            { id: 'e7', source: 'gha', target: 'multiarch', type: 'custom' },
+            { id: 'e8', source: 'gha', target: 'release', type: 'custom' },
+        ];
+
+        // Data Flow nodes
+        const dataflowNodes = [
+            { id: 'input', type: 'custom', position: { x: 100, y: 100 }, data: { label: 'Task Input', subtext: 'Natural language / MCP call', category: 'agent' } },
+            { id: 'llm', type: 'custom', position: { x: 400, y: 100 }, data: { label: 'LLM Reasoning', subtext: 'GPT-4, Claude, Local models', category: 'infra' } },
+            { id: 'plan', type: 'custom', position: { x: 700, y: 100 }, data: { label: 'Step Plan', subtext: 'Structured steps with tool calls', category: 'agent' } },
+            { id: 'browser_action', type: 'custom', position: { x: 1000, y: 100 }, data: { label: 'Browser Action', subtext: 'Click, fill, navigate, extract', category: 'browser' } },
+            { id: 'connector', type: 'custom', position: { x: 400, y: 300 }, data: { label: 'African Connector', subtext: 'Auth → Navigate → Execute', category: 'africa' } },
+            { id: 'website', type: 'custom', position: { x: 700, y: 300 }, data: { label: 'Target Website', subtext: 'M-Pesa, Equity Bank, eCitizen, etc.', category: 'infra' } },
+            { id: 'response', type: 'custom', position: { x: 1000, y: 300 }, data: { label: 'HTTP Response', subtext: 'HTML, JSON, screenshots', category: 'data' } },
+            { id: 'extract', type: 'custom', position: { x: 400, y: 500 }, data: { label: 'Data Extraction', subtext: 'Selectors, text content, tables', category: 'data' } },
+            { id: 'structure', type: 'custom', position: { x: 700, y: 500 }, data: { label: 'Structured Output', subtext: 'ConnectorResult + metadata', category: 'data' } },
+            { id: 'benchmark_db', type: 'custom', position: { x: 1000, y: 500 }, data: { label: 'Benchmark DB', subtext: 'Latency, success, regression', category: 'data' } },
+            { id: 'audit_log', type: 'custom', position: { x: 100, y: 500 }, data: { label: 'Audit Log', subtext: 'Full action trace, screenshots', category: 'data' } },
+            { id: 'mcp_out', type: 'custom', position: { x: 100, y: 700 }, data: { label: 'MCP Response', subtext: 'JSON-RPC to AI agent', category: 'mcp' } },
+        ];
+
+        const dataflowEdges = [
+            { id: 'e1', source: 'input', target: 'llm', type: 'custom' },
+            { id: 'e2', source: 'llm', target: 'plan', type: 'custom' },
+            { id: 'e3', source: 'plan', target: 'browser_action', type: 'custom' },
+            { id: 'e4', source: 'plan', target: 'connector', type: 'custom' },
+            { id: 'e5', source: 'browser_action', target: 'website', type: 'custom' },
+            { id: 'e6', source: 'connector', target: 'website', type: 'custom' },
+            { id: 'e7', source: 'website', target: 'response', type: 'custom' },
+            { id: 'e8', source: 'response', target: 'extract', type: 'custom' },
+            { id: 'e9', source: 'extract', target: 'structure', type: 'custom' },
+            { id: 'e10', source: 'structure', target: 'benchmark_db', type: 'custom' },
+            { id: 'e11', source: 'browser_action', target: 'audit_log', type: 'custom' },
+            { id: 'e12', source: 'structure', target: 'mcp_out', type: 'custom' },
+        ];
+
+        // View data map
+        const VIEW_DATA = {
+            overview: { nodes: overviewNodes, edges: overviewEdges },
+            providers: { nodes: providerNodes, edges: providerEdges },
+            routing: { nodes: routingNodes, edges: routingEdges },
+            privacy: { nodes: privacyNodes, edges: privacyEdges },
+            billing: { nodes: billingNodes, edges: billingEdges },
+            mcp: { nodes: mcpNodes, edges: mcpEdges },
+            deployment: { nodes: deploymentNodes, edges: deploymentEdges },
+            dataflow: { nodes: dataflowNodes, edges: dataflowEdges },
+        };
+
+        function ArchitectureView() {
+            const [currentView, setCurrentView] = useState('overview');
+            const [nodes, setNodes] = useState(VIEW_DATA.overview.nodes);
+            const [edges, setEdges] = useState(VIEW_DATA.overview.edges);
+            const [selectedNode, setSelectedNode] = useState(null);
+
+            const switchView = useCallback((viewId) => {
+                setCurrentView(viewId);
+                setNodes(VIEW_DATA[viewId].nodes);
+                setEdges(VIEW_DATA[viewId].edges);
+                setSelectedNode(null);
+            }, []);
+
+            const onNodeClick = useCallback((_, node) => {
+                setSelectedNode(node);
+            }, []);
+
+            const onFitView = useCallback((reactFlowInstance) => {
+                reactFlowInstance.fitView({ padding: 0.1 });
+            }, []);
+
+            const onZoomIn = useCallback((reactFlowInstance) => {
+                reactFlowInstance.zoomIn();
+            }, []);
+
+            const onZoomOut = useCallback((reactFlowInstance) => {
+                reactFlowInstance.zoomOut();
+            }, []);
+
+            const view = VIEWS.find(v => v.id === currentView);
+
+            return (
+                <div style={{ height: '100%', width: '100%' }}>
+                    <ReactFlow
+                        nodes={nodes}
+                        edges={edges}
+                        onNodesChange={(changes) => setNodes((nds) => nds.map(n => n.id === changes[0].id ? { ...n, ...changes[0] } : n))}
+                        onEdgesChange={(changes) => setEdges((eds) => eds.map(e => e.id === changes[0].id ? { ...e, ...changes[0] } : e))}
+                        onConnect={(params) => setEdges((eds) => addEdge(params, eds))}
+                        nodeTypes={nodeTypes}
+                        edgeTypes={edgeTypes}
+                        onNodeClick={onNodeClick}
+                        fitView={true}
+                        attributionPosition="bottom-right"
+                    >
+                        <Background color="#161b22" gap={16} size={1} />
+                        <Controls />
+                        <MiniMap
+                            nodeColor={(node) => {
+                                const colors = {
+                                    browser: '#1f6feb',
+                                    agent: '#7c3aed',
+                                    mcp: '#ec4899',
+                                    africa: '#10b981',
+                                    infra: '#f59e0b',
+                                    data: '#6366f1',
+                                };
+                                return colors[node.data?.category] || '#484f58';
+                            }}
+                        />
+                    </ReactFlow>
+                    <div className="info-panel" style={{ position: 'fixed', bottom: 24, left: 360, zIndex: 10, maxWidth: 350 }}>
+                        <h3>{view?.name || 'Architecture'}</h3>
+                        <p style={{ marginBottom: 12 }}>{view?.desc || ''}</p>
+                        {selectedNode && (
+                            <div style={{ borderTop: '1px solid #30363d', paddingTop: 12, marginTop: 12 }}>
+                                <strong>{selectedNode.data.label}</strong>
+                                <p style={{ fontSize: 12, color: '#8b949e', marginTop: 4 }}>{selectedNode.data.subtext}</p>
+                                <span style={{ fontSize: 11, color: '#58a6ff', textTransform: 'capitalize' }}>{selectedNode.data.category}</span>
+                            </div>
+                        )}
+                    </div>
+                    <div className="controls" style={{ position: 'fixed', bottom: 24, right: 24, zIndex: 10 }}>
+                        <button className="control-btn" onClick={() => onFitView(window.reactFlowInstance)}>Fit View</button>
+                        <button className="control-btn" onClick={() => onZoomIn(window.reactFlowInstance)}>+</button>
+                        <button className="control-btn" onClick={() => onZoomOut(window.reactFlowInstance)}>-</button>
+                    </div>
+                </div>
+            );
+        }
+
+        function Sidebar() {
+            const [currentView, setCurrentView] = useState('overview');
+
+            const switchView = (viewId) => {
+                setCurrentView(viewId);
+                window.parent.postMessage({ type: 'SWITCH_VIEW', viewId }, '*');
+            };
+
+            return (
+                <aside className="sidebar">
+                    <h2>Architecture Views</h2>
+                    <div className="view-selector">
+                        {VIEWS.map(view => (
+                            <button
+                                key={view.id}
+                                className={`view-btn ${currentView === view.id ? 'active' : ''}`}
+                                onClick={() => switchView(view.id)}
+                            >
+                                {view.name}
+                                <span className="desc">{view.desc}</span>
+                            </button>
+                        ))}
+                    </div>
+                    <div className="legend">
+                        <h3 style={{ fontSize: '0.75rem', color: '#8b949e', marginBottom: '0.5rem' }}>Node Types</h3>
+                        {Object.entries(CATEGORIES).map(([key, className]) => (
+                            <div key={key} className="legend-item">
+                                <span className={`legend-color ${className}`}></span>
+                                {key.charAt(0).toUpperCase() + key.slice(1)}
+                            </div>
+                        ))}
+                    </div>
+                </aside>
+            );
+        }
+
+        function App() {
+            return (
+                <div style={{ display: 'flex', height: '100vh' }}>
+                    <Sidebar />
+                    <ArchitectureView />
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('react-flow'));
+        root.render(<App />);
+
+        // Handle view switching from sidebar
+        window.addEventListener('message', (event) => {
+            if (event.data.type === 'SWITCH_VIEW') {
+                // The ReactFlow component will handle this via state
+            }
+        });
+    </script>
+</body>
+</html>
